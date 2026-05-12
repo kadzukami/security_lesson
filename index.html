@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Безопасность — Соедини карточки</title>
+
+<style>
+:root{
+  --bg1:#f7d79c;
+  --bg2:#efb86a;
+  --card:#fffaf0;
+  --card2:#f6efe0;
+  --text:#2a2a2a;
+  --good:#34b36b;
+  --bad:#ef4b4b;
+  --shadow:0 10px 24px rgba(0,0,0,.16);
+  --radius:22px;
+}
+
+*{
+  box-sizing:border-box;
+  -webkit-user-select:none;
+  -moz-user-select:none;
+  -ms-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+}
+
+html,body{
+  width:100%;
+  height:100%;
+  margin:0;
+  overflow:hidden;
+  font-family:"Trebuchet MS","Segoe UI",sans-serif;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(255,255,255,.35), transparent 18%),
+    radial-gradient(circle at 90% 12%, rgba(255,255,255,.22), transparent 14%),
+    linear-gradient(180deg,var(--bg1),var(--bg2));
+}
+
+img{
+  -webkit-user-drag:none;
+  user-drag:none;
+  pointer-events:none;
+}
+
+.app{
+  width:100vw;
+  height:100vh;
+  padding:14px;
+}
+
+.board{
+  width:100%;
+  height:100%;
+  position:relative;
+  border-radius:28px;
+  padding:14px;
+  overflow:hidden;
+}
+
+.playarea{
+  position:relative;
+  width:100%;
+  height:calc(100% - 74px);
+  max-width:1120px;
+  margin:0 auto;
+  display:grid;
+  grid-template-rows:1fr 1fr;
+  gap:76px;
+}
+
+.row{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+}
+
+.row.top{
+  align-items:end;
+}
+
+.row.bottom{
+  align-items:start;
+}
+
+.card{
+  position:relative;
+  background:linear-gradient(180deg,var(--card),var(--card2));
+  border-radius:var(--radius);
+  border:4px solid rgba(255,255,255,.95);
+  box-shadow:var(--shadow);
+  overflow:visible;
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  transition:.15s;
+}
+
+.card:hover{
+  transform:translateY(-2px);
+}
+
+/* Стиль правильно соединённых карточек */
+.card.matched{
+  opacity:.62;
+  border-color:var(--good);
+  box-shadow:
+    0 0 0 5px rgba(52,179,107,.22),
+    0 12px 28px rgba(52,179,107,.35);
+  transform:none;
+}
+
+.card.matched:hover{
+  transform:none;
+}
+
+.card.matched.question::after,
+.card.matched.answer::before{
+  background:var(--good);
+  box-shadow:
+    0 0 0 6px rgba(52,179,107,.22),
+    0 6px 14px rgba(0,0,0,.18);
+}
+
+.card.question{
+  cursor:grab;
+}
+
+.card.question.dragging{
+  cursor:grabbing;
+  z-index:50;
+}
+
+.card.question::after,
+.card.answer::before{
+  content:'';
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  border:5px solid #fff;
+  z-index:20;
+  box-shadow:0 4px 10px rgba(0,0,0,.16);
+}
+
+.card.question::after{
+  bottom:-18px;
+  background:#2e7dff;
+}
+
+.card.answer::before{
+  top:-18px;
+  background:#5bcf68;
+}
+
+.card.question::before,
+.card.answer::after{
+  content:none;
+}
+
+.art{
+  width:100%;
+  aspect-ratio:1/0.75;
+  border-radius:16px;
+  overflow:hidden;
+  background:#fff;
+}
+
+.art img{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  display:block;
+}
+
+.text{
+  text-align:center;
+  font-size:14px;
+  font-weight:900;
+  text-transform:uppercase;
+  line-height:1.15;
+  min-height:48px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.hint{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-size:12px;
+  color:#5f4c2f;
+}
+
+.badge{
+  padding:6px 10px;
+  border-radius:999px;
+  background:#fff;
+  font-weight:700;
+}
+
+.dropzone.active{
+  transform:scale(1.02);
+  box-shadow:0 0 0 5px rgba(255,255,255,.35), var(--shadow);
+}
+
+.marker{
+  position:absolute;
+  top:10px;
+  right:10px;
+  width:32px;
+  height:32px;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  font-size:20px;
+  font-weight:900;
+  color:#fff;
+  opacity:0;
+  transform:scale(.6);
+  transition:.15s;
+  pointer-events:none;
+}
+
+.marker.show{
+  opacity:1;
+  transform:scale(1);
+}
+
+.marker.good{
+  background:var(--good);
+}
+
+.marker.bad{
+  background:var(--bad);
+}
+
+.footer{
+  height:100px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  max-width:1120px;
+  margin:0 auto;
+}
+
+.progress{
+  background:rgba(255,255,255,.75);
+  padding:10px 14px;
+  border-radius:999px;
+  font-weight:800;
+}
+
+.restart{
+  border:none;
+  border-radius:999px;
+  padding:12px 18px;
+  font-weight:900;
+  cursor:pointer;
+  background:#fff6d7;
+  box-shadow:var(--shadow);
+}
+
+svg{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:5;
+}
+
+.line{
+  fill:none;
+  stroke-width:8;
+  stroke-linecap:round;
+}
+
+.line.trial{
+  stroke:#4d7eff;
+  stroke-dasharray:12 10;
+}
+
+.line.fixed{
+  stroke:#34b36b;
+}
+
+.feedback{
+  position:absolute;
+  left:50%;
+  bottom:86px;
+  transform:translateX(-50%);
+  background:#fff;
+  padding:12px 18px;
+  border-radius:999px;
+  font-weight:900;
+  box-shadow:var(--shadow);
+  opacity:0;
+  transition:.2s;
+  pointer-events:none;
+}
+
+.feedback.show{
+  opacity:1;
+}
+
+@media(max-width:900px){
+  .row{
+    grid-template-columns:repeat(2,1fr);
+  }
+
+  .playarea{
+    gap:36px;
+    height:calc(100% - 74px);
+  }
+
+  .text{
+    font-size:12px;
+  }
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+  <div class="board">
+    <div class="playarea" id="playarea">
+      <svg id="links"></svg>
+      <div class="row top" id="topRow"></div>
+      <div class="row bottom" id="bottomRow"></div>
+    </div>
+
+    <div class="footer">
+      <div class="progress" id="progress">0 / 4 соединено</div>
+      <button class="restart" id="restartBtn">Начать заново</button>
+    </div>
+
+    <div class="feedback" id="feedback"></div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('selectstart', e => e.preventDefault());
+document.addEventListener('dragstart', e => e.preventDefault());
+
+const questions = [
+  {
+    id:'q1',
+    text:'Девочке в дверь стучит незнакомый мужчина',
+    src:'1.png',
+    answerId:'a1'
+  },
+  {
+    id:'q2',
+    text:'Мальчик почувствовал запах газа на кухне',
+    src:'2.png',
+    answerId:'a2'
+  },
+  {
+    id:'q3',
+    text:'Мальчик переходит дорогу в наушниках и смотрит в телефон',
+    src:'3.png',
+    answerId:'a3'
+  },
+  {
+    id:'q4',
+    text:'Мальчик играет со спичками дома',
+    src:'4.png',
+    answerId:'a4'
+  },
+];
+
+const answers = [
+  {
+    id:'a1',
+    text:'Не открывать, позвонить родителям',
+    src:'1-2.png',
+    icon:'Ответ'
+  },
+  {
+    id:'a2',
+    text:'Открыть окна и выйти на улицу',
+    src:'2-2.png',
+    icon:'Ответ'
+  },
+  {
+    id:'a3',
+    text:'Снять наушники и убрать телефон',
+    src:'3-2.png',
+    icon:'Ответ'
+  },
+  {
+    id:'a4',
+    text:'Убрать спички и не трогать их',
+    src:'4-2.png',
+    icon:'Ответ'
+  },
+];
+
+const topRow = document.getElementById('topRow');
+const bottomRow = document.getElementById('bottomRow');
+const links = document.getElementById('links');
+const playarea = document.getElementById('playarea');
+const progress = document.getElementById('progress');
+const feedback = document.getElementById('feedback');
+
+let fixed = new Map();
+let dragging = null;
+let line = null;
+
+function shuffle(arr){
+  const a = [...arr];
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function createCard(type,item){
+  const card = document.createElement('div');
+  card.className = `card ${type}`;
+  card.dataset.id = item.id;
+
+  if(item.answerId){
+    card.dataset.answerId = item.answerId;
+  }
+
+  const art = document.createElement('div');
+  art.className = 'art';
+
+  const img = document.createElement('img');
+  img.src = item.src;
+  img.alt = '';
+
+  art.appendChild(img);
+
+  const text = document.createElement('div');
+  text.className = 'text';
+  text.innerText = item.text;
+
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.innerHTML = type === 'question'
+    ? '<span class="badge">Тяни вниз</span>'
+    : `<span class="badge">${item.icon}</span>`;
+
+  const marker = document.createElement('div');
+  marker.className = 'marker';
+  marker.innerText = '✓';
+
+  card.append(art,text,hint,marker);
+  return card;
+}
+
+function render(){
+  topRow.innerHTML = '';
+  bottomRow.innerHTML = '';
+
+  const shuffledQuestions = shuffle(questions);
+  const shuffledAnswers = shuffle(answers);
+
+  shuffledQuestions.forEach(q => topRow.appendChild(createCard('question',q)));
+  shuffledAnswers.forEach(a => bottomRow.appendChild(createCard('answer',a)));
+
+  wire();
+}
+
+function wire(){
+  document.querySelectorAll('.question').forEach(card => {
+    card.onpointerdown = e => {
+      if(fixed.has(card.dataset.id)) return;
+
+      dragging = card;
+      card.classList.add('dragging');
+
+      drawLine(e.clientX, e.clientY);
+
+      const move = ev => {
+        drawLine(ev.clientX, ev.clientY);
+      };
+
+      const up = ev => {
+        const hit = document.elementsFromPoint(ev.clientX, ev.clientY)
+          .find(el => el.classList?.contains('answer'));
+
+        if(hit && !hit.classList.contains('matched')){
+          if(card.dataset.answerId === hit.dataset.id){
+            connect(card, hit);
+            show('Правильно!');
+          }else{
+            wrong(hit);
+            show('Неправильно');
+          }
+        }
+
+        removeTrial();
+
+        card.classList.remove('dragging');
+
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+
+        dragging = null;
+      };
+
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+    };
+  });
+}
+
+/* Получаем точку именно на круглом маркере карточки */
+function getMarkerPoint(el){
+  const board = playarea.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+
+  const isQuestion = el.classList.contains('question');
+
+  return {
+    x: r.left - board.left + r.width / 2,
+    y: isQuestion
+      ? r.bottom - board.top + 14
+      : r.top - board.top - 14
+  };
+}
+
+function path(a,b){
+  const dy = Math.abs(b.y - a.y) * 0.35;
+
+  return `
+    M ${a.x} ${a.y}
+    C ${a.x} ${a.y + dy},
+      ${b.x} ${b.y - dy},
+      ${b.x} ${b.y}
+  `;
+}
+
+function drawLine(x,y){
+  const board = playarea.getBoundingClientRect();
+
+  const a = getMarkerPoint(dragging);
+
+  const b = {
+    x: x - board.left,
+    y: y - board.top
+  };
+
+  if(!line){
+    line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.classList.add('line', 'trial');
+    links.appendChild(line);
+  }
+
+  line.setAttribute('d', path(a,b));
+}
+
+function removeTrial(){
+  if(line){
+    line.remove();
+    line = null;
+  }
+}
+
+function connect(q,a){
+  const qC = getMarkerPoint(q);
+  const aC = getMarkerPoint(a);
+
+  const fixedLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  fixedLine.classList.add('line', 'fixed');
+  fixedLine.setAttribute('d', path(qC,aC));
+  links.appendChild(fixedLine);
+
+  q.classList.add('matched');
+  a.classList.add('matched');
+
+  fixed.set(q.dataset.id, true);
+
+  ok(q);
+  ok(a);
+
+  progress.innerText = `${fixed.size} / 4 соединено`;
+}
+
+function ok(card){
+  const m = card.querySelector('.marker');
+  m.classList.add('show','good');
+  m.innerText = '✓';
+}
+
+function wrong(card){
+  const m = card.querySelector('.marker');
+  m.classList.add('show','bad');
+  m.innerText = '✕';
+
+  setTimeout(() => {
+    if(!card.classList.contains('matched')){
+      m.classList.remove('show','bad');
+    }
+  }, 700);
+}
+
+function show(text){
+  feedback.innerText = text;
+  feedback.classList.add('show');
+
+  clearTimeout(show.t);
+  show.t = setTimeout(() => {
+    feedback.classList.remove('show');
+  }, 900);
+}
+
+document.getElementById('restartBtn').onclick = () => {
+  fixed.clear();
+  links.innerHTML = '';
+  progress.innerText = '0 / 4 соединено';
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
