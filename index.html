@@ -14,6 +14,7 @@
   --text:#2a2a2a;
   --good:#34b36b;
   --bad:#ef4b4b;
+  --blue:#2e7dff;
   --shadow:0 10px 24px rgba(0,0,0,.16);
   --radius:22px;
 }
@@ -103,6 +104,15 @@ img{
   transform:translateY(-2px);
 }
 
+/* Карточка вопроса, которую выбрали кликом */
+.card.selected{
+  border-color:var(--blue);
+  box-shadow:
+    0 0 0 5px rgba(46,125,255,.25),
+    0 12px 28px rgba(46,125,255,.30);
+  transform:translateY(-4px);
+}
+
 /* Стиль правильно соединённых карточек */
 .card.matched{
   opacity:.62;
@@ -111,6 +121,7 @@ img{
     0 0 0 5px rgba(52,179,107,.22),
     0 12px 28px rgba(52,179,107,.35);
   transform:none;
+  cursor:default;
 }
 
 .card.matched:hover{
@@ -125,13 +136,9 @@ img{
     0 6px 14px rgba(0,0,0,.18);
 }
 
-.card.question{
-  cursor:grab;
-}
-
-.card.question.dragging{
-  cursor:grabbing;
-  z-index:50;
+.card.question,
+.card.answer{
+  cursor:pointer;
 }
 
 .card.question::after,
@@ -205,11 +212,6 @@ img{
   font-weight:700;
 }
 
-.dropzone.active{
-  transform:scale(1.02);
-  box-shadow:0 0 0 5px rgba(255,255,255,.35), var(--shadow);
-}
-
 .marker{
   position:absolute;
   top:10px;
@@ -280,11 +282,6 @@ svg{
   fill:none;
   stroke-width:8;
   stroke-linecap:round;
-}
-
-.line.trial{
-  stroke:#4d7eff;
-  stroke-dasharray:12 10;
 }
 
 .line.fixed{
@@ -411,15 +408,16 @@ const progress = document.getElementById('progress');
 const feedback = document.getElementById('feedback');
 
 let fixed = new Map();
-let dragging = null;
-let line = null;
+let selectedQuestion = null;
 
 function shuffle(arr){
   const a = [...arr];
+
   for(let i = a.length - 1; i > 0; i--){
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
+
   return a;
 }
 
@@ -447,8 +445,9 @@ function createCard(type,item){
 
   const hint = document.createElement('div');
   hint.className = 'hint';
+
   hint.innerHTML = type === 'question'
-    ? '<span class="badge">Тяни вниз</span>'
+    ? '<span class="badge">Нажми вопрос</span>'
     : `<span class="badge">${item.icon}</span>`;
 
   const marker = document.createElement('div');
@@ -456,12 +455,16 @@ function createCard(type,item){
   marker.innerText = '✓';
 
   card.append(art,text,hint,marker);
+
   return card;
 }
 
 function render(){
   topRow.innerHTML = '';
   bottomRow.innerHTML = '';
+  links.innerHTML = '';
+
+  selectedQuestion = null;
 
   const shuffledQuestions = shuffle(questions);
   const shuffledAnswers = shuffle(answers);
@@ -470,50 +473,56 @@ function render(){
   shuffledAnswers.forEach(a => bottomRow.appendChild(createCard('answer',a)));
 
   wire();
+  updateProgress();
 }
 
 function wire(){
   document.querySelectorAll('.question').forEach(card => {
-    card.onpointerdown = e => {
-      if(fixed.has(card.dataset.id)) return;
-
-      dragging = card;
-      card.classList.add('dragging');
-
-      drawLine(e.clientX, e.clientY);
-
-      const move = ev => {
-        drawLine(ev.clientX, ev.clientY);
-      };
-
-      const up = ev => {
-        const hit = document.elementsFromPoint(ev.clientX, ev.clientY)
-          .find(el => el.classList?.contains('answer'));
-
-        if(hit && !hit.classList.contains('matched')){
-          if(card.dataset.answerId === hit.dataset.id){
-            connect(card, hit);
-            show('Правильно!');
-          }else{
-            wrong(hit);
-            show('Неправильно');
-          }
-        }
-
-        removeTrial();
-
-        card.classList.remove('dragging');
-
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', up);
-
-        dragging = null;
-      };
-
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', up);
-    };
+    card.addEventListener('click', () => {
+      selectQuestion(card);
+    });
   });
+
+  document.querySelectorAll('.answer').forEach(card => {
+    card.addEventListener('click', () => {
+      selectAnswer(card);
+    });
+  });
+}
+
+function selectQuestion(card){
+  if(card.classList.contains('matched')) return;
+
+  if(selectedQuestion){
+    selectedQuestion.classList.remove('selected');
+  }
+
+  selectedQuestion = card;
+  selectedQuestion.classList.add('selected');
+
+  show('Теперь выберите ответ');
+}
+
+function selectAnswer(answerCard){
+  if(answerCard.classList.contains('matched')) return;
+
+  if(!selectedQuestion){
+    show('Сначала выберите вопрос');
+    return;
+  }
+
+  const questionCard = selectedQuestion;
+
+  if(questionCard.dataset.answerId === answerCard.dataset.id){
+    connect(questionCard, answerCard);
+    show('Правильно!');
+  }else{
+    wrong(answerCard);
+    show('Неправильно');
+  }
+
+  questionCard.classList.remove('selected');
+  selectedQuestion = null;
 }
 
 /* Получаем точку именно на круглом маркере карточки */
@@ -542,32 +551,6 @@ function path(a,b){
   `;
 }
 
-function drawLine(x,y){
-  const board = playarea.getBoundingClientRect();
-
-  const a = getMarkerPoint(dragging);
-
-  const b = {
-    x: x - board.left,
-    y: y - board.top
-  };
-
-  if(!line){
-    line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    line.classList.add('line', 'trial');
-    links.appendChild(line);
-  }
-
-  line.setAttribute('d', path(a,b));
-}
-
-function removeTrial(){
-  if(line){
-    line.remove();
-    line = null;
-  }
-}
-
 function connect(q,a){
   const qC = getMarkerPoint(q);
   const aC = getMarkerPoint(a);
@@ -585,18 +568,24 @@ function connect(q,a){
   ok(q);
   ok(a);
 
-  progress.innerText = `${fixed.size} / 4 соединено`;
+  updateProgress();
+}
+
+function updateProgress(){
+  progress.innerText = `${fixed.size} / ${questions.length} соединено`;
 }
 
 function ok(card){
   const m = card.querySelector('.marker');
   m.classList.add('show','good');
+  m.classList.remove('bad');
   m.innerText = '✓';
 }
 
 function wrong(card){
   const m = card.querySelector('.marker');
   m.classList.add('show','bad');
+  m.classList.remove('good');
   m.innerText = '✕';
 
   setTimeout(() => {
@@ -611,6 +600,7 @@ function show(text){
   feedback.classList.add('show');
 
   clearTimeout(show.t);
+
   show.t = setTimeout(() => {
     feedback.classList.remove('show');
   }, 900);
@@ -619,9 +609,34 @@ function show(text){
 document.getElementById('restartBtn').onclick = () => {
   fixed.clear();
   links.innerHTML = '';
-  progress.innerText = '0 / 4 соединено';
+  progress.innerText = `0 / ${questions.length} соединено`;
+  selectedQuestion = null;
   render();
 };
+
+window.addEventListener('resize', () => {
+  redrawLines();
+});
+
+/* Чтобы линии не съезжали при изменении размера экрана */
+function redrawLines(){
+  links.innerHTML = '';
+
+  document.querySelectorAll('.question.matched').forEach(q => {
+    const answerId = q.dataset.answerId;
+    const a = document.querySelector(`.answer[data-id="${answerId}"]`);
+
+    if(a){
+      const qC = getMarkerPoint(q);
+      const aC = getMarkerPoint(a);
+
+      const fixedLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      fixedLine.classList.add('line', 'fixed');
+      fixedLine.setAttribute('d', path(qC,aC));
+      links.appendChild(fixedLine);
+    }
+  });
+}
 
 render();
 </script>
